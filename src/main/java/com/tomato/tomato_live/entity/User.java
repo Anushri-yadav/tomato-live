@@ -22,6 +22,8 @@ public class User {
 
     @Column(nullable = false)
     private String password;
+    @Column(nullable = false, unique = true)
+    private String phone;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -82,5 +84,13 @@ public class User {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 }
