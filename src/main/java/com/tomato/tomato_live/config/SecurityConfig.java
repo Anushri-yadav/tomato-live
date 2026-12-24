@@ -72,12 +72,18 @@ public class SecurityConfig {
                                 "/api/payments/webhook"
                         ).permitAll()
 
-                        // API documentation
-                        .requestMatchers(
-                                "/docs/**",
-                                "/swagger-ui/**",
-                                "/v3/api-docs/**"
-                        ).permitAll()
+                                // Public health check
+                                .requestMatchers(
+                                        "/actuator/health",
+                                        "/actuator/health/**"
+                                ).permitAll()
+
+// API documentation
+                                .requestMatchers(
+                                        "/docs/**",
+                                        "/swagger-ui/**",
+                                        "/v3/api-docs/**"
+                                ).permitAll()
 
                         // All other APIs require authentication
                         .anyRequest().authenticated()

@@ -1,0 +1,7 @@
+ALTER TABLE orders
+    ADD COLUMN pickup_latitude DOUBLE PRECISION,
+ADD COLUMN pickup_longitude DOUBLE PRECISION;
+
+ALTER TABLE addresses
+    ADD COLUMN latitude DOUBLE PRECISION,
+ADD COLUMN longitude DOUBLE PRECISION;
