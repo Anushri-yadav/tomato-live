@@ -38,11 +38,25 @@ public class Order {
         createdAt = LocalDateTime.now();
 
         if (status == null) {
-            status = OrderStatus.PENDING;
+            status = OrderStatus.PLACED;
         }
     }
+    @Column(name = "idempotency_key", nullable = false)
+    private String idempotencyKey;
 
     public Order() {
+    }
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+    @Column(name = "pickup_latitude")
+    private Double pickupLatitude;
+
+    @Column(name = "pickup_longitude")
+    private Double pickupLongitude;
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
     }
 
     public UUID getId() {
@@ -83,5 +97,20 @@ public class Order {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+    public Double getPickupLatitude() {
+        return pickupLatitude;
+    }
+
+    public void setPickupLatitude(Double pickupLatitude) {
+        this.pickupLatitude = pickupLatitude;
+    }
+
+    public Double getPickupLongitude() {
+        return pickupLongitude;
+    }
+
+    public void setPickupLongitude(Double pickupLongitude) {
+        this.pickupLongitude = pickupLongitude;
     }
 }

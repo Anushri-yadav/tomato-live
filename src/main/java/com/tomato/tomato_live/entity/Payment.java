@@ -33,6 +33,8 @@ public class Payment {
 
     @Column(unique = true)
     private String transactionReference;
+    @Column(unique = true)
+    private String providerEventId;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -106,5 +108,12 @@ public class Payment {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+    public String getProviderEventId() {
+        return providerEventId;
+    }
+
+    public void setProviderEventId(String providerEventId) {
+        this.providerEventId = providerEventId;
     }
 }

@@ -5,10 +5,12 @@ import com.tomato.tomato_live.dto.LoginRequestDTO;
 import com.tomato.tomato_live.dto.RegisterRequestDTO;
 import com.tomato.tomato_live.dto.UserResponseDTO;
 import com.tomato.tomato_live.entity.User;
+import com.tomato.tomato_live.exception.BadRequestException;
 import com.tomato.tomato_live.repository.UserRepository;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -30,48 +32,53 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    // Customer registration
+    @Transactional
     public AuthResponseDTO register(RegisterRequestDTO request) {
 
+        // Register customer
         UserResponseDTO registeredUser =
                 userService.registerUser(request);
 
-        User user = userRepository.findByEmail(
-                registeredUser.getEmail()
-        ).orElseThrow(() ->
-                new RuntimeException("Registered user not found")
-        );
+        // Fetch saved user
+        User user = userRepository.findByEmail(registeredUser.getEmail())
+                .orElseThrow(() ->
+                        new BadRequestException("User registration failed"));
 
+        // Generate JWT
         String token = jwtService.generateToken(user);
 
         return new AuthResponseDTO(token, registeredUser);
     }
 
-    // Customer login
+    @Transactional(readOnly = true)
     public AuthResponseDTO login(LoginRequestDTO request) {
 
-        User user = userRepository.findByEmail(
-                request.getEmail()
-        ).orElseThrow(() ->
-                new RuntimeException("Invalid email or password")
-        );
+        // Find user by email
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() ->
+                        new BadRequestException("Invalid email or password"));
 
+        // Verify password
         if (!passwordEncoder.matches(
                 request.getPassword(),
                 user.getPassword())) {
 
-            throw new RuntimeException("Invalid email or password");
+            throw new BadRequestException(
+                    "Invalid email or password");
         }
 
+        // Generate JWT
         String token = jwtService.generateToken(user);
 
+        // Prepare safe response
         UserResponseDTO userResponse = new UserResponseDTO(
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
-                user.getPhone(),
+                null,
                 user.getRole()
         );
+
 
         return new AuthResponseDTO(token, userResponse);
     }
