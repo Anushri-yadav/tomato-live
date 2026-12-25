@@ -28,44 +28,25 @@ public class UserService {
     @Transactional
     public UserResponseDTO registerUser(RegisterRequestDTO request) {
 
-        // Check whether email is already registered
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new BadRequestException("Email is already registered");
         }
 
-        // Create new user
         User user = new User();
 
         user.setName(request.getName());
         user.setEmail(request.getEmail());
+        user.setPhone(request.getPhone());
 
-        // Never store plain-text passwords
         user.setPassword(
                 passwordEncoder.encode(request.getPassword())
         );
 
-        // Public registration always creates a customer
         user.setRole(Role.CUSTOMER);
 
-        // Save user
         User savedUser = userRepository.save(user);
 
-        // Return safe response without password
-        new UserResponseDTO(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                null,
-                user.getRole()
-        );
-        UserResponseDTO response = new UserResponseDTO(
-                savedUser.getId(),
-                savedUser.getName(),
-                savedUser.getEmail(),
-                null,
-                savedUser.getRole()
-        );
-
-        return response;
+        return new UserResponseDTO(savedUser.getId(), savedUser.getName(),
+                savedUser.getEmail(), savedUser.getPhone(), savedUser.getRole());
     }
 }

@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.UUID;
 
 public class OrderRequestDTO {
-
+    private Double pickupLatitude;
+    private Double pickupLongitude;
     @NotNull(message = "Delivery address ID is required")
     private UUID deliveryAddressId;
 
@@ -33,5 +34,20 @@ public class OrderRequestDTO {
 
     public void setItems(List<OrderItemRequestDTO> items) {
         this.items = items;
+    }
+    public Double getPickupLatitude() {
+        return pickupLatitude;
+    }
+
+    public void setPickupLatitude(Double pickupLatitude) {
+        this.pickupLatitude = pickupLatitude;
+    }
+
+    public Double getPickupLongitude() {
+        return pickupLongitude;
+    }
+
+    public void setPickupLongitude(Double pickupLongitude) {
+        this.pickupLongitude = pickupLongitude;
     }
 }

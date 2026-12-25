@@ -2,6 +2,12 @@ package com.tomato.tomato_live.controller;
 
 import com.tomato.tomato_live.entity.Rider;
 import com.tomato.tomato_live.service.RiderLocationService;
+import com.tomato.tomato_live.entity.User;
+import com.tomato.tomato_live.exception.ResourceNotFoundException;
+import com.tomato.tomato_live.repository.RiderRepository;
+import com.tomato.tomato_live.repository.UserRepository;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -18,16 +24,32 @@ import java.util.UUID;
 public class RiderLocationController {
 
     private final RiderLocationService riderLocationService;
+    private final RiderRepository riderRepository;
+    private final UserRepository userRepository;
 
     public RiderLocationController(
-            RiderLocationService riderLocationService) {
+            RiderLocationService riderLocationService,
+            RiderRepository riderRepository,
+            UserRepository userRepository) {
         this.riderLocationService = riderLocationService;
+        this.riderRepository = riderRepository;
+        this.userRepository = userRepository;
     }
 
     @PostMapping("/{id}/location")
     public ResponseEntity<LocationResponse> updateLocation(
             @PathVariable UUID id,
-            @Valid @RequestBody LocationRequest request) {
+            @Valid @RequestBody LocationRequest request,
+            @AuthenticationPrincipal UserDetails principal) {
+
+        User user = userRepository.findByEmail(principal.getUsername())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        UUID authenticatedRiderId = riderRepository.findByUser_Id(user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Rider profile not found"))
+                .getId();
+        if (!authenticatedRiderId.equals(id)) {
+            throw new IllegalArgumentException("You can only update your own rider location");
+        }
 
         Rider rider = riderLocationService.updateLocation(
                 id,

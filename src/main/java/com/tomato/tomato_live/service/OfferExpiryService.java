@@ -8,6 +8,8 @@ import com.tomato.tomato_live.enums.OrderStatus;
 import com.tomato.tomato_live.repository.DeliveryOfferRepository;
 import com.tomato.tomato_live.repository.OrderRepository;
 import com.tomato.tomato_live.repository.RiderRepository;
+import com.tomato.tomato_live.event.OrderReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -23,21 +25,22 @@ public class OfferExpiryService {
     private final DeliveryOfferRepository offerRepository;
     private final RiderRepository riderRepository;
     private final OrderRepository orderRepository;
-    private final DispatchService dispatchService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OfferExpiryService(
             DeliveryOfferRepository offerRepository,
             RiderRepository riderRepository,
             OrderRepository orderRepository,
-            DispatchService dispatchService) {
+            ApplicationEventPublisher eventPublisher) {
 
         this.offerRepository = offerRepository;
         this.riderRepository = riderRepository;
         this.orderRepository = orderRepository;
-        this.dispatchService = dispatchService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Scheduled(fixedDelay = 5000)
+    @Transactional
     public void expireOffers() {
 
         List<DeliveryOffer> expiredOffers =
@@ -55,18 +58,10 @@ public class OfferExpiryService {
                 continue;
             }
 
-            try {
-                dispatchService.dispatchOrder(
-                        expiredOrder.orderId(),
-                        expiredOrder.latitude(),
-                        expiredOrder.longitude()
-                );
-            } catch (IllegalStateException exception) {
-                System.out.println(
-                        "No available rider for order: "
-                                + expiredOrder.orderId()
-                );
-            }
+            eventPublisher.publishEvent(new OrderReadyEvent(
+                    expiredOrder.orderId(),
+                    expiredOrder.latitude(),
+                    expiredOrder.longitude()));
         }
     }
 

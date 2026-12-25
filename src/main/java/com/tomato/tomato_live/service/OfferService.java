@@ -95,12 +95,22 @@ public class OfferService {
             return offerRepository.save(offer);
         }
 
-        // Accept offer
+        // A second rider must never be able to claim an already assigned order.
+        if (order.getAssignedRider() != null) {
+            offer.setStatus(OfferStatus.REJECTED);
+            offer.setRespondedAt(now);
+            releaseCapacity(rider);
+            riderRepository.save(rider);
+            return offerRepository.save(offer);
+        }
+
+        // Accept offer. The capacity slot was reserved during dispatch,
+        // so it remains occupied until the delivery is completed/cancelled.
         offer.setStatus(OfferStatus.ACCEPTED);
         offer.setRespondedAt(now);
 
-        // Update order status
-        order.setStatus(OrderStatus.ACCEPTED);
+        order.setAssignedRider(rider);
+        order.setStatus(OrderStatus.ASSIGNED);
 
         orderRepository.save(order);
         offerRepository.save(offer);

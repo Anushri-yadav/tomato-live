@@ -94,6 +94,8 @@ public class OrderService {
         order.setDeliveryAddress(address);
         order.setStatus(OrderStatus.PLACED);
         order.setIdempotencyKey(idempotencyKey);
+        order.setPickupLatitude(request.getPickupLatitude());
+        order.setPickupLongitude(request.getPickupLongitude());
 
         // Process products
         for (OrderItemRequestDTO itemRequest : request.getItems()) {

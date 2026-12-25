@@ -23,6 +23,10 @@ public class Order {
     @JoinColumn(name = "delivery_address_id", nullable = false)
     private Address deliveryAddress;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_rider_id")
+    private Rider assignedRider;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal totalAmount;
 
@@ -112,5 +116,12 @@ public class Order {
 
     public void setPickupLongitude(Double pickupLongitude) {
         this.pickupLongitude = pickupLongitude;
+    }
+    public Rider getAssignedRider() {
+        return assignedRider;
+    }
+
+    public void setAssignedRider(Rider assignedRider) {
+        this.assignedRider = assignedRider;
     }
 }
