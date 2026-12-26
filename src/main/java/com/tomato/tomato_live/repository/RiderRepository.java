@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,8 +22,34 @@ public interface RiderRepository extends JpaRepository<Rider, UUID> {
 
     Optional<Rider> findByUser_Id(UUID userId);
 
-    // Locks a rider's database row while assigning an order.
+    // Fetch only candidate data, not managed Rider entities.
+    @Query("""
+            SELECT r.id AS id,
+                   r.latitude AS latitude,
+                   r.longitude AS longitude
+            FROM Rider r
+            WHERE r.online = true
+              AND r.currentLoad < r.capacity
+              AND r.latitude IS NOT NULL
+              AND r.longitude IS NOT NULL
+              AND r.lastLocationAt > :cutoff
+            """)
+    List<RiderCandidate> findEligibleCandidates(
+            @Param("cutoff") LocalDateTime cutoff
+    );
+
+    // Lock the actual rider row before changing its capacity.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Rider r WHERE r.id = :riderId")
-    Optional<Rider> findByIdForUpdate(@Param("riderId") UUID riderId);
+    Optional<Rider> findByIdForUpdate(
+            @Param("riderId") UUID riderId
+    );
+
+    interface RiderCandidate {
+        UUID getId();
+
+        Double getLatitude();
+
+        Double getLongitude();
+    }
 }

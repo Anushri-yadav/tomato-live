@@ -56,23 +56,35 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/register", "/api/auth/login")
+
+                        .requestMatchers(
+                                "/api/auth/register",
+                                "/api/auth/login"
+                        ).permitAll()
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/payments/webhook"
+                        ).permitAll()
+
+                        .requestMatchers("/api/eval/**")
                         .permitAll()
 
-                        .requestMatchers(HttpMethod.POST, "/api/payments/webhook")
-                        .permitAll()
+                        .requestMatchers(
+                                "/actuator/health",
+                                "/actuator/health/**"
+                        ).permitAll()
 
-                        .requestMatchers("/actuator/health", "/actuator/health/**")
-                        .permitAll()
-
-                        .requestMatchers(HttpMethod.GET, "/api/products/**")
-                        .permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/products/**"
+                        ).permitAll()
 
                         .requestMatchers(
                                 "/docs/**",
                                 "/swagger-ui/**",
-                                "/v3/api-docs/**")
-                        .permitAll()
+                                "/v3/api-docs/**"
+                        ).permitAll()
 
                         .anyRequest().authenticated()
                 )

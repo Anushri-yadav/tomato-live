@@ -8,6 +8,7 @@ import com.tomato.tomato_live.enums.OrderStatus;
 import com.tomato.tomato_live.repository.DeliveryOfferRepository;
 import com.tomato.tomato_live.repository.OrderRepository;
 import com.tomato.tomato_live.repository.RiderRepository;
+import com.tomato.tomato_live.repository.RiderRepository.RiderCandidate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,7 @@ public class DispatchService {
             Double pickupLatitude,
             Double pickupLongitude) {
 
-        // Validate coordinates
+        // Validate pickup coordinates.
         if (pickupLatitude == null || pickupLongitude == null) {
             throw new IllegalArgumentException(
                     "Pickup coordinates are required");
@@ -57,7 +58,7 @@ public class DispatchService {
                     "Invalid pickup coordinates");
         }
 
-        // Lock order to prevent concurrent dispatch
+        // Lock the order to prevent duplicate dispatch.
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() ->
                         new RuntimeException("Order not found"));
@@ -67,7 +68,7 @@ public class DispatchService {
                     "Only READY orders can be dispatched");
         }
 
-        // Check whether a pending offer already exists
+        // Return an existing pending offer if one already exists.
         List<DeliveryOffer> existingOffers =
                 offerRepository.findByOrder_IdAndStatus(
                         orderId,
@@ -79,40 +80,34 @@ public class DispatchService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime locationCutoff = now.minusSeconds(60);
 
-        // Find eligible riders
-        List<Rider> availableRiders = riderRepository.findAll()
-                .stream()
-                .filter(rider ->
-                        Boolean.TRUE.equals(rider.getOnline()))
-                .filter(rider ->
-                        rider.getCurrentLoad() != null
-                                && rider.getCapacity() != null
-                                && rider.getCurrentLoad()
-                                < rider.getCapacity())
-                .filter(rider ->
-                        rider.getLatitude() != null
-                                && rider.getLongitude() != null)
-                .filter(rider ->
-                        rider.getLastLocationAt() != null
-                                && rider.getLastLocationAt()
-                                .isAfter(now.minusSeconds(60)))
-                .sorted(Comparator.comparingDouble(rider ->
-                        calculateDistance(
-                                pickupLatitude,
-                                pickupLongitude,
-                                rider.getLatitude(),
-                                rider.getLongitude()
-                        )))
-                .toList();
+        /*
+         * Fetch lightweight projections instead of Rider entities.
+         * This avoids loading stale Rider entities into the persistence
+         * context before acquiring pessimistic locks.
+         */
+        List<RiderCandidate> candidates =
+                riderRepository.findEligibleCandidates(locationCutoff);
 
-        if (availableRiders.isEmpty()) {
+        if (candidates.isEmpty()) {
             throw new RuntimeException(
                     "No available riders found");
         }
 
-        // Lock and recheck each candidate
-        for (Rider candidate : availableRiders) {
+        // Sort candidate IDs by their last known distance.
+        List<RiderCandidate> nearestCandidates = candidates.stream()
+                .sorted(Comparator.comparingDouble(candidate ->
+                        calculateDistance(
+                                pickupLatitude,
+                                pickupLongitude,
+                                candidate.getLatitude(),
+                                candidate.getLongitude()
+                        )))
+                .toList();
+
+        // Lock and recheck each candidate before reserving capacity.
+        for (RiderCandidate candidate : nearestCandidates) {
 
             Rider rider = riderRepository
                     .findByIdForUpdate(candidate.getId())
@@ -122,7 +117,7 @@ public class DispatchService {
                 continue;
             }
 
-            // Recheck availability after acquiring the lock
+            // Recheck availability using the locked database row.
             if (!Boolean.TRUE.equals(rider.getOnline())) {
                 continue;
             }
@@ -136,24 +131,22 @@ public class DispatchService {
             if (rider.getLatitude() == null
                     || rider.getLongitude() == null
                     || rider.getLastLocationAt() == null
-                    || !rider.getLastLocationAt()
-                    .isAfter(now.minusSeconds(60))) {
+                    || !rider.getLastLocationAt().isAfter(locationCutoff)) {
                 continue;
             }
 
-            // Reserve rider capacity for this pending offer
+            // Reserve capacity while holding the database row lock.
             rider.setCurrentLoad(rider.getCurrentLoad() + 1);
 
             riderRepository.save(rider);
 
-            // Create delivery offer
+            // Create the pending delivery offer.
             DeliveryOffer offer = new DeliveryOffer();
 
             offer.setOrder(order);
             offer.setRider(rider);
             offer.setStatus(OfferStatus.PENDING);
 
-            // @PrePersist automatically sets timestamps
             return offerRepository.save(offer);
         }
 
@@ -161,7 +154,7 @@ public class DispatchService {
                 "No rider available after checking capacity");
     }
 
-    // Haversine distance calculation in kilometres
+    // Haversine distance calculation in kilometres.
     private double calculateDistance(
             double lat1,
             double lon1,
