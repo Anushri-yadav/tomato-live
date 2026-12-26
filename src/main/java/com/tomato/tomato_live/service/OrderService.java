@@ -7,10 +7,14 @@ import com.tomato.tomato_live.dto.OrderResponseDTO;
 import com.tomato.tomato_live.entity.Address;
 import com.tomato.tomato_live.entity.Order;
 import com.tomato.tomato_live.entity.OrderItem;
+import com.tomato.tomato_live.entity.Payment;
 import com.tomato.tomato_live.entity.Product;
 import com.tomato.tomato_live.entity.User;
 
 import com.tomato.tomato_live.enums.OrderStatus;
+import com.tomato.tomato_live.enums.PaymentMethod;
+import com.tomato.tomato_live.enums.PaymentStatus;
+import com.tomato.tomato_live.enums.Role;
 
 import com.tomato.tomato_live.exception.BadRequestException;
 import com.tomato.tomato_live.exception.ResourceNotFoundException;
@@ -18,8 +22,10 @@ import com.tomato.tomato_live.exception.ResourceNotFoundException;
 import com.tomato.tomato_live.repository.AddressRepository;
 import com.tomato.tomato_live.repository.OrderItemRepository;
 import com.tomato.tomato_live.repository.OrderRepository;
+import com.tomato.tomato_live.repository.PaymentRepository;
 import com.tomato.tomato_live.repository.ProductRepository;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,17 +43,20 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final ProductRepository productRepository;
     private final AddressRepository addressRepository;
+    private final PaymentRepository paymentRepository;
 
     public OrderService(
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
             ProductRepository productRepository,
-            AddressRepository addressRepository) {
+            AddressRepository addressRepository,
+            PaymentRepository paymentRepository) {
 
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productRepository = productRepository;
         this.addressRepository = addressRepository;
+        this.paymentRepository = paymentRepository;
     }
 
     // Create order with idempotency protection
@@ -65,7 +74,7 @@ public class OrderService {
             throw new BadRequestException("Idempotency-Key is too long");
         }
 
-        // Return existing order if the request was already processed
+        // Return existing order if request was already processed
         var existingOrder = orderRepository
                 .findByCustomer_IdAndIdempotencyKey(
                         customer.getId(), idempotencyKey);
@@ -156,10 +165,21 @@ public class OrderService {
 
         order.setTotalAmount(totalAmount);
 
-        // Save order and items
+        // Save order
         Order savedOrder = orderRepository.save(order);
 
+        // Save order items
         orderItemRepository.saveAll(orderItems);
+
+        // Create pending payment
+        Payment payment = new Payment();
+
+        payment.setOrder(savedOrder);
+        payment.setAmount(totalAmount);
+        payment.setStatus(PaymentStatus.PENDING);
+        payment.setMethod(PaymentMethod.UPI);
+
+        paymentRepository.save(payment);
 
         return mapToResponse(savedOrder);
     }
@@ -167,7 +187,8 @@ public class OrderService {
     // Get order by ID
     @Transactional(readOnly = true)
     public OrderResponseDTO getOrderById(
-            UUID orderId, User customer) {
+            UUID orderId,
+            User customer) {
 
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() ->
@@ -175,8 +196,9 @@ public class OrderService {
                                 "Order not found"));
 
         if (!order.getCustomer().getId().equals(customer.getId())
-                && customer.getRole() != com.tomato.tomato_live.enums.Role.ADMIN) {
-            throw new BadRequestException(
+                && customer.getRole() != Role.ADMIN) {
+
+            throw new AccessDeniedException(
                     "You cannot access this order");
         }
 

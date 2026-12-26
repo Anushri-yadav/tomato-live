@@ -6,6 +6,7 @@ import com.tomato.tomato_live.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,6 +15,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -42,6 +44,7 @@ public class SecurityConfig {
                 new DaoAuthenticationProvider(userDetailsService);
 
         provider.setPasswordEncoder(passwordEncoder());
+
         return provider;
     }
 
@@ -53,15 +56,31 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/payments/webhook").permitAll()
-                        .requestMatchers("/actuator/health",
-                                "/actuator/health/**").permitAll()
-                        .requestMatchers("/docs/**",
+                        .requestMatchers("/api/auth/register", "/api/auth/login")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.POST, "/api/payments/webhook")
+                        .permitAll()
+
+                        .requestMatchers("/actuator/health", "/actuator/health/**")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.GET, "/api/products/**")
+                        .permitAll()
+
+                        .requestMatchers(
+                                "/docs/**",
                                 "/swagger-ui/**",
-                                "/v3/api-docs/**").permitAll()
+                                "/v3/api-docs/**")
+                        .permitAll()
+
                         .anyRequest().authenticated()
+                )
+
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                        )
                 )
 
                 .sessionManagement(session -> session

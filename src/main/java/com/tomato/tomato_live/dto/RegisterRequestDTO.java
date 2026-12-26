@@ -1,14 +1,16 @@
 package com.tomato.tomato_live.dto;
 
+import com.tomato.tomato_live.enums.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class RegisterRequestDTO {
 
     @NotBlank(message = "Name is required")
-    @Size(min = 2, max = 50, message = "Name must be between 2 and 50 characters")
+    @Size(min = 2, max = 50)
     private String name;
 
     @NotBlank(message = "Email is required")
@@ -16,23 +18,17 @@ public class RegisterRequestDTO {
     private String email;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, max = 100, message = "Password must contain at least 8 characters")
+    @Size(min = 8, max = 100)
     private String password;
 
     @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^[6-9][0-9]{9}$",
-            message = "Enter a valid 10-digit Indian phone number")
+    @Pattern(regexp = "^[6-9][0-9]{9}$")
     private String phone;
 
-    public RegisterRequestDTO() {
-    }
+    @NotNull(message = "Role is required")
+    private Role role;
 
-    public RegisterRequestDTO(String name, String email,
-                              String password, String phone) {
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.phone = phone;
+    public RegisterRequestDTO() {
     }
 
     public String getName() {
@@ -67,4 +63,11 @@ public class RegisterRequestDTO {
         this.phone = phone;
     }
 
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
 }

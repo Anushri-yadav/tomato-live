@@ -9,14 +9,16 @@ import com.tomato.tomato_live.repository.DeliveryOfferRepository;
 import com.tomato.tomato_live.repository.OrderRepository;
 import com.tomato.tomato_live.repository.RiderRepository;
 import com.tomato.tomato_live.event.OrderReadyEvent;
-import org.springframework.context.ApplicationEventPublisher;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -43,6 +45,10 @@ public class OfferExpiryService {
     @Transactional
     public void expireOffers() {
 
+        // Prevent publishing duplicate retry events in one scheduler run.
+        Set<UUID> retriedOrderIds = new HashSet<>();
+
+        // STEP 1: Find and expire old pending offers.
         List<DeliveryOffer> expiredOffers =
                 offerRepository.findByStatusAndExpiresAtBefore(
                         OfferStatus.PENDING,
@@ -61,7 +67,44 @@ public class OfferExpiryService {
             eventPublisher.publishEvent(new OrderReadyEvent(
                     expiredOrder.orderId(),
                     expiredOrder.latitude(),
-                    expiredOrder.longitude()));
+                    expiredOrder.longitude()
+            ));
+
+            retriedOrderIds.add(expiredOrder.orderId());
+        }
+
+        // STEP 2: Find READY orders that still need a rider offer.
+        List<Order> readyOrders =
+                orderRepository.findByStatus(OrderStatus.READY);
+
+        for (Order order : readyOrders) {
+
+            if (retriedOrderIds.contains(order.getId())) {
+                continue;
+            }
+
+            if (order.getPickupLatitude() == null
+                    || order.getPickupLongitude() == null) {
+                continue;
+            }
+
+            // Do not dispatch again if a pending offer already exists.
+            List<DeliveryOffer> pendingOffers =
+                    offerRepository.findByOrder_IdAndStatus(
+                            order.getId(),
+                            OfferStatus.PENDING
+                    );
+
+            if (!pendingOffers.isEmpty()) {
+                continue;
+            }
+
+            // Retry dispatch asynchronously after this transaction commits.
+            eventPublisher.publishEvent(new OrderReadyEvent(
+                    order.getId(),
+                    order.getPickupLatitude(),
+                    order.getPickupLongitude()
+            ));
         }
     }
 
@@ -72,9 +115,9 @@ public class OfferExpiryService {
                 .findByIdForUpdate(offerId)
                 .orElse(null);
 
-        if (offer == null ||
-                offer.getStatus() != OfferStatus.PENDING ||
-                offer.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (offer == null
+                || offer.getStatus() != OfferStatus.PENDING
+                || offer.getExpiresAt().isAfter(LocalDateTime.now())) {
             return null;
         }
 
@@ -96,11 +139,13 @@ public class OfferExpiryService {
 
         LocalDateTime now = LocalDateTime.now();
 
+        // Mark offer as expired.
         offer.setStatus(OfferStatus.EXPIRED);
         offer.setRespondedAt(now);
 
-        if (rider.getCurrentLoad() != null &&
-                rider.getCurrentLoad() > 0) {
+        // Release the rider's reserved capacity.
+        if (rider.getCurrentLoad() != null
+                && rider.getCurrentLoad() > 0) {
 
             rider.setCurrentLoad(rider.getCurrentLoad() - 1);
             riderRepository.save(rider);
@@ -112,8 +157,8 @@ public class OfferExpiryService {
             return null;
         }
 
-        if (order.getPickupLatitude() == null ||
-                order.getPickupLongitude() == null) {
+        if (order.getPickupLatitude() == null
+                || order.getPickupLongitude() == null) {
             return null;
         }
 

@@ -104,7 +104,7 @@ public class OrderStatusService {
         }
 
         return switch (current) {
-            case PLACED -> next == OrderStatus.READY;
+            case PLACED -> next == OrderStatus.ACCEPTED;
             case ACCEPTED -> next == OrderStatus.READY;
             case READY -> next == OrderStatus.ASSIGNED;
             case ASSIGNED -> next == OrderStatus.PICKED_UP;

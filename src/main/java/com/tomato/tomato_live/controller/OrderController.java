@@ -6,7 +6,6 @@ import com.tomato.tomato_live.entity.Order;
 import com.tomato.tomato_live.entity.User;
 import com.tomato.tomato_live.enums.OrderStatus;
 import com.tomato.tomato_live.exception.ResourceNotFoundException;
-import com.tomato.tomato_live.repository.OrderRepository;
 import com.tomato.tomato_live.repository.UserRepository;
 import com.tomato.tomato_live.service.OrderService;
 import com.tomato.tomato_live.service.OrderStatusService;
@@ -29,24 +28,20 @@ import java.util.UUID;
 @RequestMapping("/api/orders")
 public class OrderController {
 
-    private final OrderRepository orderRepository;
     private final OrderStatusService orderStatusService;
     private final OrderService orderService;
     private final UserRepository userRepository;
 
     public OrderController(
-            OrderRepository orderRepository,
             OrderStatusService orderStatusService,
             OrderService orderService,
             UserRepository userRepository) {
 
-        this.orderRepository = orderRepository;
         this.orderStatusService = orderStatusService;
         this.orderService = orderService;
         this.userRepository = userRepository;
     }
 
-    // Create order
     @PostMapping
     public ResponseEntity<OrderResponseDTO> createOrder(
             @Valid @RequestBody OrderRequestDTO request,
@@ -59,26 +54,25 @@ public class OrderController {
                         new ResourceNotFoundException("Customer not found"));
 
         OrderResponseDTO response = orderService.createOrder(
-                request,
-                customer,
-                idempotencyKey
-        );
+                request, customer, idempotencyKey);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // Get order
     @GetMapping("/{id}")
-    public ResponseEntity<OrderResponse> getOrder(
-            @PathVariable UUID id) {
+    public ResponseEntity<OrderResponseDTO> getOrder(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserDetails userDetails) {
 
-        Order order = orderRepository.findById(id)
+        User customer = userRepository
+                .findByEmail(userDetails.getUsername())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Order not found"));
+                        new ResourceNotFoundException("User not found"));
 
-        return ResponseEntity.ok(mapToResponse(order));
+        OrderResponseDTO response =
+                orderService.getOrderById(id, customer);
+
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{id}/status")
@@ -88,15 +82,12 @@ public class OrderController {
             @Valid @RequestBody StatusRequest request) {
 
         Order order = orderStatusService.updateOrderStatus(
-                id,
-                request.status()
-        );
+                id, request.status());
 
         return ResponseEntity.ok(mapToResponse(order));
     }
 
     private OrderResponse mapToResponse(Order order) {
-
         return new OrderResponse(
                 order.getId(),
                 order.getTotalAmount(),

@@ -42,7 +42,7 @@ public class UserService {
                 passwordEncoder.encode(request.getPassword())
         );
 
-        user.setRole(Role.CUSTOMER);
+        user.setRole(request.getRole());
 
         User savedUser = userRepository.save(user);
 

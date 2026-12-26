@@ -3,12 +3,14 @@ package com.tomato.tomato_live.controller;
 import com.tomato.tomato_live.dto.AuthResponseDTO;
 import com.tomato.tomato_live.dto.LoginRequestDTO;
 import com.tomato.tomato_live.dto.RegisterRequestDTO;
+import com.tomato.tomato_live.entity.User;
 import com.tomato.tomato_live.service.AuthService;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,7 +23,6 @@ public class AuthController {
         this.authService = authService;
     }
 
-    // Customer registration
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDTO> register(
             @Valid @RequestBody RegisterRequestDTO request) {
@@ -33,7 +34,6 @@ public class AuthController {
                 .body(response);
     }
 
-    // Customer login
     @PostMapping("/login")
     public ResponseEntity<AuthResponseDTO> login(
             @Valid @RequestBody LoginRequestDTO request) {
@@ -41,5 +41,17 @@ public class AuthController {
         AuthResponseDTO response = authService.login(request);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentUser(Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        return ResponseEntity.ok(
+                authService.getCurrentUser(authentication.getName())
+        );
     }
 }
