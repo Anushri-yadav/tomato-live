@@ -80,16 +80,16 @@ public class PaymentService {
 
             UUID orderId = UUID.fromString(orderIdString);
 
-            // 4. Check duplicate webhook event
-            if (paymentRepository.existsByProviderEventId(eventId)) {
-                return;
-            }
-
-            // 5. Find payment for order
-            Payment payment = paymentRepository.findByOrder_Id(orderId)
+            // 4. Lock payment record to prevent concurrent processing
+            Payment payment = paymentRepository.findByOrderIdForUpdate(orderId)
                     .orElseThrow(() ->
                             new ResourceNotFoundException("Payment not found")
                     );
+
+// 5. Check duplicate webhook event
+            if (paymentRepository.existsByProviderEventId(eventId)) {
+                return;
+            }
 
             // 6. Check whether payment is already successful
             if (payment.getStatus() == PaymentStatus.SUCCESS) {

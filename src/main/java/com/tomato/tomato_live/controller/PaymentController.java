@@ -17,7 +17,7 @@ public class PaymentController {
     @PostMapping("/webhook")
     public ResponseEntity<Void> webhook(
             @RequestBody String rawBody,
-            @RequestHeader(value = "X-Payment-Signature", required = false) String signature) {
+            @RequestHeader(value = "X-Signature", required = false) String signature) {
         paymentService.processPaymentWebhook(rawBody, signature);
         return ResponseEntity.ok().build();
     }

@@ -8,7 +8,15 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "orders")
+@Table(
+        name = "orders",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_orders_customer_idempotency",
+                        columnNames = {"customer_id", "idempotency_key"}
+                )
+        }
+)
 public class Order {
 
     @Id
@@ -37,6 +45,15 @@ public class Order {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "idempotency_key", nullable = false, length = 100)
+    private String idempotencyKey;
+
+    @Column(name = "pickup_latitude")
+    private Double pickupLatitude;
+
+    @Column(name = "pickup_longitude")
+    private Double pickupLongitude;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -45,22 +62,8 @@ public class Order {
             status = OrderStatus.PLACED;
         }
     }
-    @Column(name = "idempotency_key", nullable = false)
-    private String idempotencyKey;
 
     public Order() {
-    }
-    public String getIdempotencyKey() {
-        return idempotencyKey;
-    }
-    @Column(name = "pickup_latitude")
-    private Double pickupLatitude;
-
-    @Column(name = "pickup_longitude")
-    private Double pickupLongitude;
-
-    public void setIdempotencyKey(String idempotencyKey) {
-        this.idempotencyKey = idempotencyKey;
     }
 
     public UUID getId() {
@@ -83,6 +86,14 @@ public class Order {
         this.deliveryAddress = deliveryAddress;
     }
 
+    public Rider getAssignedRider() {
+        return assignedRider;
+    }
+
+    public void setAssignedRider(Rider assignedRider) {
+        this.assignedRider = assignedRider;
+    }
+
     public BigDecimal getTotalAmount() {
         return totalAmount;
     }
@@ -102,6 +113,15 @@ public class Order {
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
+    }
+
     public Double getPickupLatitude() {
         return pickupLatitude;
     }
@@ -116,12 +136,5 @@ public class Order {
 
     public void setPickupLongitude(Double pickupLongitude) {
         this.pickupLongitude = pickupLongitude;
-    }
-    public Rider getAssignedRider() {
-        return assignedRider;
-    }
-
-    public void setAssignedRider(Rider assignedRider) {
-        this.assignedRider = assignedRider;
     }
 }
